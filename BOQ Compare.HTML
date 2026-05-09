@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BOQ Comparison Tool</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+:root {
+  --navy: #0d1b2a;
+  --navy2: #1a2e45;
+  --steel: #4a6fa5;
+  --gold: #c8a84b;
+  --gold2: #e8c96a;
+  --white: #ffffff;
+  --surface: #f4f7fb;
+  --border: #dde3ed;
+  --muted: #6b7a99;
+  --text: #1a2340;
+  --green: #22c55e;
+  --green-bg: #dcfce7;
+  --green-text: #166534;
+  --red: #ef4444;
+  --red-bg: #fee2e2;
+  --red-text: #991b1b;
+  --orange: #f59e0b;
+  --orange-bg: #fef3c7;
+  --orange-text: #92400e;
+  --grey-bg: #f1f5f9;
+  --grey-text: #475569;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--surface);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+/* ── HEADER ── */
+.hdr {
+  background: var(--navy);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 36px; height: 60px;
+  position: sticky; top: 0; z-index: 200;
+  box-shadow: 0 2px 20px rgba(0,0,0,.3);
+}
+.hdr-brand { display: flex; align-items: center; gap: 12px; }
+.hdr-icon {
+  width: 34px; height: 34px; background: var(--gold); border-radius: 8px;
+  display: flex; align-items: center; justify-content: center; font-size: 17px;
+}
+.hdr-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1.05rem; color: #fff; }
+.hdr-sub { font-size: .68rem; color: #7a9bbf; letter-spacing: .08em; text-transform: uppercase; }
+.hdr-btns { display: flex; gap: 8px; }
+
+.btn {
+  padding: 7px 16px; border-radius: 8px; border: none; cursor: pointer;
+  font-family: 'DM Sans', sans-serif; font-size: .8rem; font-weight: 600;
+  display: inline-flex; align-items: center; gap: 6px; transition: all .15s;
+}
+.btn-gold { background: var(--gold); color: var(--navy); }
+.btn-gold:hover { background: var(--gold2); }
+.btn-ghost { background: transparent; border: 1.5px solid #2e4a65; color: #8ab2d0; }
+.btn-ghost:hover { border-color: var(--gold); color: var(--gold); }
+.btn-sm { padding: 5px 12px; font-size: .75rem; }
+
+/* ── MAIN ── */
+.main { max-width: 1440px; margin: 0 auto; padding: 28px 28px 60px; }
+
+/* ── TABS ── */
+.tabs {
+  display: flex; gap: 3px;
+  background: var(--navy2); border-radius: 12px; padding: 5px;
+  margin-bottom: 26px; width: fit-content;
+}
+.tab {
+  padding: 8px 20px; border-radius: 8px;
+  font-size: .83rem; font-weight: 500; cursor: pointer;
+  color: #6a8eaa; border: none; background: none;
+  font-family: 'DM Sans', sans-serif; transition: all .2s;
+  white-space: nowrap;
+}
+.tab.on { background: #fff; color: var(--navy); font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.panel { display: none; }
+.panel.on { display: block; }
+
+/* ── UPLOAD ZONE ── */
+.upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+@media(max-width:860px){ .upload-grid { grid-template-columns: 1fr; } }
+
+.upload-card {
+  background: #fff; border-radius: 16px; padding: 28px;
+  border: 2px dashed var(--border);
+  box-shadow: 0 4px 20px rgba(13,27,42,.07);
+  transition: border-color .2s;
+}
+.upload-card.drag-over { border-color: var(--gold); background: #fffbef; }
+.upload-card.loaded { border-style: solid; border-color: var(--steel); }
+
+.upload-label {
+  font-family: 'Syne', sans-serif; font-size: .65rem; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--gold);
+  margin-bottom: 4px;
+}
+.upload-title { font-family: 'Syne', sans-serif; font-size: 1rem; font-weight: 700; color: var(--navy); margin-bottom: 16px; }
+
+.drop-zone {
+  border: 2px dashed var(--border); border-radius: 12px;
+  padding: 28px 20px; text-align: center; cursor: pointer;
+  transition: all .18s; background: var(--surface);
+}
+.drop-zone:hover { border-color: var(--steel); background: #eef3fb; }
+.drop-zone .icon { font-size: 32px; margin-bottom: 8px; }
+.drop-zone .hint { font-size: .82rem; color: var(--muted); }
+.drop-zone .hint strong { color: var(--steel); }
+.drop-zone input[type=file] { display: none; }
+
+.file-status {
+  margin-top: 14px; padding: 10px 14px; border-radius: 8px;
+  font-size: .8rem; display: none; align-items: center; gap: 8px;
+}
+.file-status.ok { display: flex; background: var(--green-bg); color: var(--green-text); }
+.file-status.err { display: flex; background: var(--red-bg); color: var(--red-text); }
+
+.sheet-selector {
+  margin-top: 12px; display: none;
+}
+.sheet-selector label { font-size: .78rem; color: var(--muted); margin-bottom: 4px; display: block; }
+.sheet-selector select {
+  width: 100%; padding: 7px 10px; border-radius: 8px;
+  border: 1.5px solid var(--border); font-family: 'DM Sans', sans-serif;
+  font-size: .82rem; background: #fff; color: var(--text);
+}
+
+.preview-table-wrap {
+  margin-top: 14px; overflow-x: auto; max-height: 220px;
+  border-radius: 8px; border: 1px solid var(--border); display: none;
+}
+
+/* ── TABLE SHARED ── */
+table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+thead { background: var(--navy); color: #fff; position: sticky; top: 0; }
+thead th {
+  padding: 9px 10px; text-align: left;
+  font-family: 'Syne', sans-serif; font-size: .68rem;
+  font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  white-space: nowrap;
+}
+tbody tr { border-bottom: 1px solid var(--border); }
+tbody tr:last-child { border-bottom: none; }
+tbody tr:hover { background: #f8fafd; }
+tbody td { padding: 7px 10px; vertical-align: middle; }
+tfoot tr { background: var(--navy2); color: #fff; }
+tfoot td { padding: 9px 10px; font-weight: 700; font-family: 'Syne', sans-serif; font-size: .8rem; }
+
+.mono { font-family: 'DM Mono', monospace; }
+.r { text-align: right; }
+
+/* ── COLUMN MAPPER ── */
+.mapper-card {
+  background: #fff; border-radius: 16px; padding: 22px;
+  border: 1px solid var(--border); box-shadow: 0 4px 20px rgba(13,27,42,.07);
+  margin-bottom: 20px;
+}
+.mapper-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: .9rem; color: var(--navy); margin-bottom: 14px; }
+.mapper-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.mapper-field label { font-size: .73rem; color: var(--muted); font-weight: 600; display: block; margin-bottom: 4px; text-transform: uppercase; letter-spacing: .05em; }
+.mapper-field select {
+  width: 100%; padding: 7px 10px; border-radius: 8px;
+  border: 1.5px solid var(--border); font-size: .8rem;
+  font-family: 'DM Sans', sans-serif; background: #fff; color: var(--text);
+  transition: border-color .15s;
+}
+.mapper-field select:focus { outline: none; border-color: var(--steel); }
+
+/* ── RUN BUTTON ── */
+.run-bar {
+  text-align: center; padding: 18px 0;
+}
+.btn-run {
+  padding: 12px 36px; font-size: 1rem; font-weight: 700;
+  background: var(--gold); color: var(--navy); border: none;
+  border-radius: 12px; cursor: pointer; font-family: 'Syne', sans-serif;
+  letter-spacing: .03em; transition: all .18s;
+  box-shadow: 0 4px 16px rgba(200,168,75,.4);
+}
+.btn-run:hover { background: var(--gold2); transform: translateY(-1px); box-shadow: 0 6px 24px rgba(200,168,75,.5); }
+.btn-run:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+/* ── SUMMARY CARDS ── */
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 24px; }
+.kcard {
+  background: #fff; border-radius: 14px; padding: 18px 20px;
+  border: 1px solid var(--border); box-shadow: 0 4px 16px rgba(13,27,42,.06);
+  position: relative; overflow: hidden;
+}
+.kcard::after {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+}
+.kcard.c-navy::after  { background: var(--navy); }
+.kcard.c-steel::after { background: var(--steel); }
+.kcard.c-red::after   { background: var(--red); }
+.kcard.c-green::after { background: var(--green); }
+.kcard.c-orange::after{ background: var(--orange); }
+.kcard.c-gold::after  { background: var(--gold); }
+.kcard-icon { font-size: 20px; margin-bottom: 8px; }
+.kcard-label { font-size: .68rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 5px; }
+.kcard-val { font-family: 'Syne', sans-serif; font-size: 1.4rem; font-weight: 800; color: var(--navy); line-height: 1; }
+.kcard-sub { font-size: .71rem; color: var(--muted); margin-top: 5px; }
+
+/* ── FILTER BAR ── */
+.filter-bar { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.fbtn {
+  padding: 5px 14px; border-radius: 20px; border: 1.5px solid var(--border);
+  background: #fff; font-size: .76rem; font-weight: 600; cursor: pointer;
+  font-family: 'DM Sans', sans-serif; color: var(--muted); transition: all .14s;
+}
+.fbtn:hover { border-color: var(--steel); color: var(--steel); }
+.fbtn.fa  { border-color: var(--green);  background: var(--green-bg);  color: var(--green-text); }
+.fbtn.fr  { border-color: var(--red);    background: var(--red-bg);    color: var(--red-text); }
+.fbtn.fm  { border-color: var(--orange); background: var(--orange-bg); color: var(--orange-text); }
+.fbtn.fu  { border-color: #94a3b8;       background: var(--grey-bg);   color: var(--grey-text); }
+.fbtn.fall{ border-color: var(--navy);   background: var(--navy);      color: #fff; }
+
+/* ── STATUS BADGE ── */
+.badge {
+  display: inline-block; padding: 2px 9px; border-radius: 20px;
+  font-size: .68rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+}
+.ba { background: var(--green-bg);  color: var(--green-text); }
+.br { background: var(--red-bg);    color: var(--red-text); }
+.bm { background: var(--orange-bg); color: var(--orange-text); }
+.bu { background: var(--grey-bg);   color: var(--grey-text); }
+
+.pos { color: var(--red);   font-weight: 700; }
+.neg { color: var(--green); font-weight: 700; }
+.zero{ color: var(--muted); }
+
+.row-a { background: #f0fdf4 !important; }
+.row-r { background: #fef2f2 !important; }
+.row-m { background: #fffbeb !important; }
+
+/* ── CARD WRAP ── */
+.card {
+  background: #fff; border-radius: 16px; border: 1px solid var(--border);
+  box-shadow: 0 4px 20px rgba(13,27,42,.07); overflow: hidden; margin-bottom: 24px;
+}
+.card-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 10px; padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.card-hdr-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: .95rem; color: var(--navy); }
+.card-body { padding: 20px; }
+.tbl-wrap { overflow-x: auto; }
+
+/* ── CHARTS ── */
+.charts-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+@media(max-width:900px){ .charts-2 { grid-template-columns: 1fr; } }
+.chart-card { background: #fff; border-radius: 16px; padding: 20px; border: 1px solid var(--border); box-shadow: 0 4px 20px rgba(13,27,42,.07); }
+.chart-title { font-family: 'Syne', sans-serif; font-size: .75rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; margin-bottom: 14px; }
+.chart-box { position: relative; height: 260px; }
+
+/* ── REPORT ── */
+.report-wrap { background: #fff; border-radius: 16px; border: 1px solid var(--border); box-shadow: 0 4px 20px rgba(13,27,42,.07); overflow: hidden; margin-bottom: 24px; }
+.report-hdr { background: var(--navy); padding: 16px 22px; display: flex; justify-content: space-between; align-items: center; }
+.report-hdr-title { font-family: 'Syne', sans-serif; font-weight: 700; font-size: .95rem; color: #fff; }
+.report-body { padding: 24px; font-size: .86rem; line-height: 1.85; }
+.rs { margin-bottom: 20px; }
+.rs-title { font-family: 'Syne', sans-serif; font-size: .88rem; font-weight: 700; color: var(--navy); margin-bottom: 8px; padding-bottom: 5px; border-bottom: 2px solid var(--gold); display: inline-block; }
+.ri { background: var(--surface); border-radius: 8px; padding: 9px 14px; margin: 5px 0; border-left: 3px solid var(--steel); font-size: .82rem; }
+.ri.g { border-left-color: var(--green); }
+.ri.r { border-left-color: var(--red); }
+.ri.o { border-left-color: var(--orange); }
+.rec-box { background: linear-gradient(135deg, #eef4ff, #f0fdf4); border: 1px solid #c8d8f0; border-radius: 10px; padding: 14px 18px; font-size: .83rem; line-height: 1.8; }
+.rec-item { margin: 5px 0; padding-left: 14px; border-left: 3px solid var(--gold); }
+
+/* ── EMPTY STATE ── */
+.empty {
+  text-align: center; padding: 60px 20px; color: var(--muted);
+}
+.empty-icon { font-size: 48px; margin-bottom: 14px; }
+.empty-title { font-family: 'Syne', sans-serif; font-size: 1.1rem; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+
+/* ── PROGRESS ── */
+.progress-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(13,27,42,.6); z-index: 999;
+  align-items: center; justify-content: center;
+}
+.progress-overlay.show { display: flex; }
+.progress-box {
+  background: #fff; border-radius: 16px; padding: 36px 48px; text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,.3);
+}
+.progress-box .spin { font-size: 36px; animation: spin 1s linear infinite; margin-bottom: 12px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.progress-box p { font-family: 'Syne', sans-serif; font-weight: 700; font-size: 1rem; color: var(--navy); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="hdr-brand">
+    <div class="hdr-icon">📋</div>
+    <div>
+      <div class="hdr-title">BOQ Comparison Tool</div>
+      <div class="hdr-sub">Upload Excel · Auto-Compare · Cost Analysis</div>
+    </div>
+  </div>
+  <div class="hdr-btns">
+    <button class="btn btn-ghost btn-sm" onclick="resetAll()">↺ Reset</button>
+    <button class="btn btn-gold btn-sm" onclick="goTab('compare'); runComparison()">⚡ Compare Now</button>
+  </div>
+</header>
+
+<!-- PROGRESS -->
+<div class="progress-overlay" id="progress">
+  <div class="progress-box">
+    <div class="spin">⚙️</div>
+    <p>Analysing BOQs…</p>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab on"  onclick="goTab('upload')"  id="t-upload">📂 Upload Files</button>
+    <button class="tab"     onclick="goTab('compare')" id="t-compare">⚖️ Comparison</button>
+    <button class="tab"     onclick="goTab('charts')"  id="t-charts">📊 Analytics</button>
+    <button class="tab"     onclick="goTab('report')"  id="t-report">📄 Report</button>
+  </div>
+
+  <!-- ══════════════ TAB: UPLOAD ══════════════ -->
+  <div class="panel on" id="panel-upload">
+
+    <div class="upload-grid">
+      <!-- ORIGINAL -->
+      <div class="upload-card" id="zone-orig" ondragover="onDrag(event,'orig')" ondragleave="offDrag('orig')" ondrop="onDrop(event,'orig')">
+        <div class="upload-label">Version A</div>
+        <div class="upload-title">📁 Original BOQ</div>
+        <div class="drop-zone" onclick="document.getElementById('file-orig').click()">
+          <div class="icon">📊</div>
+          <div class="hint">Drop your <strong>.xlsx / .xls</strong> file here<br>or click to browse</div>
+          <input type="file" id="file-orig" accept=".xlsx,.xls,.csv" onchange="loadFile(this.files[0],'orig')">
+        </div>
+        <div class="file-status" id="status-orig"></div>
+        <div class="sheet-selector" id="sheets-orig">
+          <label>Select sheet:</label>
+          <select id="sheet-select-orig" onchange="loadSheet('orig')"></select>
+        </div>
+        <div class="preview-table-wrap" id="preview-orig"></div>
+      </div>
+
+      <!-- REVISED -->
+      <div class="upload-card" id="zone-rev" ondragover="onDrag(event,'rev')" ondragleave="offDrag('rev')" ondrop="onDrop(event,'rev')">
+        <div class="upload-label">Version B</div>
+        <div class="upload-title">📁 Revised BOQ</div>
+        <div class="drop-zone" onclick="document.getElementById('file-rev').click()">
+          <div class="icon">📊</div>
+          <div class="hint">Drop your <strong>.xlsx / .xls</strong> file here<br>or click to browse</div>
+          <input type="file" id="file-rev" accept=".xlsx,.xls,.csv" onchange="loadFile(this.files[0],'rev')">
+        </div>
+        <div class="file-status" id="status-rev"></div>
+        <div class="sheet-selector" id="sheets-rev">
+          <label>Select sheet:</label>
+          <select id="sheet-select-rev" onchange="loadSheet('rev')"></select>
+        </div>
+        <div class="preview-table-wrap" id="preview-rev"></div>
+      </div>
+    </div>
+
+    <!-- COLUMN MAPPER (shown once both files loaded) -->
+    <div class="mapper-card" id="mapper" style="display:none;">
+      <div class="mapper-title">🗂️ Map Your Columns — Tell us which column is which</div>
+      <div style="font-size:.8rem;color:var(--muted);margin-bottom:14px;">
+        We auto-detected column names from your file. Adjust if needed.
+      </div>
+      <div class="mapper-grid" id="mapper-fields"></div>
+    </div>
+
+    <div class="run-bar">
+      <button class="btn-run" id="run-btn" disabled onclick="goTab('compare'); runComparison()">
+        ⚡ Run Comparison
+      </button>
+      <div style="font-size:.75rem;color:var(--muted);margin-top:8px;" id="run-hint">Upload both files to continue</div>
+    </div>
+  </div>
+
+  <!-- ══════════════ TAB: COMPARISON ══════════════ -->
+  <div class="panel" id="panel-compare">
+    <div id="compare-content">
+      <div class="empty">
+        <div class="empty-icon">⚖️</div>
+        <div class="empty-title">No comparison yet</div>
+        <p>Upload your BOQ files and click Run Comparison</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ TAB: CHARTS ══════════════ -->
+  <div class="panel" id="panel-charts">
+    <div id="charts-content">
+      <div class="empty">
+        <div class="empty-icon">📊</div>
+        <div class="empty-title">No data yet</div>
+        <p>Run a comparison first to see analytics</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════ TAB: REPORT ══════════════ -->
+  <div class="panel" id="panel-report">
+    <div id="report-content">
+      <div class="empty">
+        <div class="empty-icon">📄</div>
+        <div class="empty-title">No report yet</div>
+        <p>Run a comparison first to generate the report</p>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+const state = {
+  orig: { wb: null, sheet: null, rows: [], headers: [] },
+  rev:  { wb: null, sheet: null, rows: [], headers: [] },
+  mapping: { code:'', desc:'', unit:'', qty:'', rate:'' },
+  result: [],
+  charts: {}
+};
+
+const FIELD_LABELS = {
+  code: 'Item Code / No.',
+  desc: 'Description',
+  unit: 'Unit',
+  qty:  'Quantity',
+  rate: 'Unit Rate'
+};
+
+// Smart column guesser
+const GUESSES = {
+  code: ['code','item','no','number','ref','id','item code','item no'],
+  desc: ['desc','description','work','item description','activity','name','particulars'],
+  unit: ['unit','uom','measure','u/m'],
+  qty:  ['qty','quantity','quant','amount','vol','volume','q','nos'],
+  rate: ['rate','unit rate','price','unit price','cost','rate (egp)','unit cost','r']
+};
+
+function guessCol(headers, field) {
+  const lower = headers.map(h => String(h).toLowerCase().trim());
+  for (const kw of GUESSES[field]) {
+    const idx = lower.findIndex(h => h === kw || h.includes(kw));
+    if (idx !== -1) return headers[idx];
+  }
+  return '';
+}
+
+// ═══════════════════════════════════════════════════════
+// FILE LOADING
+// ═══════════════════════════════════════════════════════
+function loadFile(file, side) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: 'array' });
+      state[side].wb = wb;
+
+      const sel = document.getElementById(`sheet-select-${side}`);
+      sel.innerHTML = wb.SheetNames.map(n => `<option value="${n}">${n}</option>`).join('');
+      document.getElementById(`sheets-${side}`).style.display = 'block';
+
+      loadSheet(side);
+      showStatus(side, `✅ ${file.name} loaded (${wb.SheetNames.length} sheet${wb.SheetNames.length>1?'s':''})`, true);
+      document.getElementById(`zone-${side}`).classList.add('loaded');
+      checkBothLoaded();
+    } catch(err) {
+      showStatus(side, `❌ Error reading file: ${err.message}`, false);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function loadSheet(side) {
+  const wb = state[side].wb;
+  if (!wb) return;
+  const sheetName = document.getElementById(`sheet-select-${side}`).value;
+  state[side].sheet = sheetName;
+
+  const ws = wb.Sheets[sheetName];
+  const raw = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+  // Find header row (first row with 3+ non-empty cells)
+  let headerRowIdx = 0;
+  for (let i = 0; i < Math.min(raw.length, 10); i++) {
+    const filled = raw[i].filter(c => c !== '').length;
+    if (filled >= 3) { headerRowIdx = i; break; }
+  }
+
+  const headers = raw[headerRowIdx].map(h => String(h).trim()).filter(h => h !== '');
+  state[side].headers = raw[headerRowIdx].map(h => String(h).trim());
+
+  // Convert to objects
+  state[side].rows = [];
+  for (let i = headerRowIdx + 1; i < raw.length; i++) {
+    const row = raw[i];
+    const obj = {};
+    state[side].headers.forEach((h, j) => { obj[h] = row[j] !== undefined ? row[j] : ''; });
+    if (Object.values(obj).some(v => v !== '')) state[side].rows.push(obj);
+  }
+
+  renderPreview(side);
+  updateMapper();
+}
+
+function renderPreview(side) {
+  const wrap = document.getElementById(`preview-${side}`);
+  if (!state[side].rows.length) { wrap.style.display = 'none'; return; }
+
+  const headers = state[side].headers.filter(h => h);
+  const rows = state[side].rows.slice(0, 8);
+
+  let html = `<table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>`;
+  rows.forEach(row => {
+    html += `<tr>${headers.map(h=>`<td>${row[h] ?? ''}</td>`).join('')}</tr>`;
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+  wrap.style.display = 'block';
+}
+
+function showStatus(side, msg, ok) {
+  const el = document.getElementById(`status-${side}`);
+  el.textContent = msg;
+  el.className = `file-status ${ok ? 'ok' : 'err'}`;
+}
+
+// ═══════════════════════════════════════════════════════
+// COLUMN MAPPER
+// ═══════════════════════════════════════════════════════
+function updateMapper() {
+  if (!state.orig.headers.length || !state.rev.headers.length) return;
+
+  // Use orig headers for mapping (assume same structure)
+  const headers = state.orig.headers.filter(h => h);
+  const mapper = document.getElementById('mapper-fields');
+
+  // Auto-guess if not set yet
+  Object.keys(FIELD_LABELS).forEach(field => {
+    if (!state.mapping[field]) state.mapping[field] = guessCol(headers, field);
+  });
+
+  mapper.innerHTML = Object.entries(FIELD_LABELS).map(([field, label]) => {
+    const options = ['', ...headers].map(h =>
+      `<option value="${h}" ${state.mapping[field]===h?'selected':''}>${h || '-- Not mapped --'}</option>`
+    ).join('');
+    return `<div class="mapper-field">
+      <label>${label}</label>
+      <select onchange="state.mapping['${field}']=this.value; checkBothLoaded();">${options}</select>
+    </div>`;
+  }).join('');
+
+  document.getElementById('mapper').style.display = 'block';
+}
+
+function checkBothLoaded() {
+  const ok = state.orig.rows.length > 0 && state.rev.rows.length > 0 &&
+             state.mapping.code && state.mapping.qty && state.mapping.rate;
+  document.getElementById('run-btn').disabled = !ok;
+  document.getElementById('run-hint').textContent = ok
+    ? `Ready — ${state.orig.rows.length} original rows × ${state.rev.rows.length} revised rows`
+    : 'Upload both files and map the required columns';
+}
+
+// ═══════════════════════════════════════════════════════
+// DRAG & DROP
+// ═══════════════════════════════════════════════════════
+function onDrag(e, side) { e.preventDefault(); document.getElementById(`zone-${side}`).classList.add('drag-over'); }
+function offDrag(side)    { document.getElementById(`zone-${side}`).classList.remove('drag-over'); }
+function onDrop(e, side)  { e.preventDefault(); offDrag(side); loadFile(e.dataTransfer.files[0], side); }
+
+// ═══════════════════════════════════════════════════════
+// COMPARISON CORE
+// ═══════════════════════════════════════════════════════
+function getVal(row, col) {
+  if (!col || !row) return '';
+  return row[col] !== undefined ? row[col] : '';
+}
+function toNum(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  const n = parseFloat(String(v).replace(/,/g,''));
+  return isNaN(n) ? null : n;
+}
+function toStr(v) { return String(v ?? '').trim(); }
+
+function runComparison() {
+  if (!state.orig.rows.length || !state.rev.rows.length) return;
+
+  document.getElementById('progress').classList.add('show');
+
+  setTimeout(() => {
+    try {
+      const m = state.mapping;
+
+      // Build maps keyed by item code
+      const origMap = {}, revMap = {};
+      state.orig.rows.forEach(row => {
+        const code = toStr(getVal(row, m.code));
+        if (code) origMap[code] = row;
+      });
+      state.rev.rows.forEach(row => {
+        const code = toStr(getVal(row, m.code));
+        if (code) revMap[code] = row;
+      });
+
+      const allCodes = [...new Set([...Object.keys(origMap), ...Object.keys(revMap)])];
+
+      state.result = allCodes.map(code => {
+        const o = origMap[code];
+        const rv = revMap[code];
+
+        const origQty  = toNum(getVal(o, m.qty));
+        const origRate = toNum(getVal(o, m.rate));
+        const origAmt  = (origQty != null && origRate != null) ? origQty * origRate : null;
+
+        const revQty   = toNum(getVal(rv, m.qty));
+        const revRate  = toNum(getVal(rv, m.rate));
+        const revAmt   = (revQty != null && revRate != null) ? revQty * revRate : null;
+
+        // Prefer description from rev, fallback orig
+        const desc = toStr(getVal(rv, m.desc)) || toStr(getVal(o, m.desc));
+        const unit = toStr(getVal(rv, m.unit)) || toStr(getVal(o, m.unit));
+
+        let status;
+        if (!o)       status = 'added';
+        else if (!rv) status = 'removed';
+        else if (origQty !== revQty || origRate !== revRate) status = 'modified';
+        else          status = 'unchanged';
+
+        const costDiff = (revAmt ?? 0) - (origAmt ?? 0);
+        const qtyDiff  = (revQty ?? 0) - (origQty ?? 0);
+        const rateDiff = (revRate ?? 0) - (origRate ?? 0);
+        const pctDiff  = origAmt ? costDiff / origAmt * 100 : null;
+
+        return { code, desc, unit, origQty, origRate, origAmt, revQty, revRate, revAmt, qtyDiff, rateDiff, costDiff, pctDiff, status };
+      });
+
+      // Sort by status priority then code
+      const order = { added:0, removed:1, modified:2, unchanged:3 };
+      state.result.sort((a,b) => order[a.status] - order[b.status] || a.code.localeCompare(b.code));
+
+      renderComparison();
+      renderCharts();
+      renderReport();
+    } finally {
+      document.getElementById('progress').classList.remove('show');
+    }
+  }, 120);
+}
+
+// ═══════════════════════════════════════════════════════
+// FORMATTING
+// ═══════════════════════════════════════════════════════
+function fmt(n, dec=2) {
+  if (n == null) return '—';
+  return Number(n).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+function fmtD(n) {
+  if (n == null) return '—';
+  const s = n > 0 ? '+' : '';
+  return s + fmt(n);
+}
+function dc(n) {
+  if (n > 0) return 'pos'; if (n < 0) return 'neg'; return 'zero';
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER COMPARISON
+// ═══════════════════════════════════════════════════════
+let currentFilter = 'all';
+
+function renderComparison() {
+  const res = state.result;
+  if (!res.length) return;
+
+  const origTotal = res.reduce((s,r) => s+(r.origAmt||0), 0);
+  const revTotal  = res.reduce((s,r) => s+(r.revAmt||0),  0);
+  const totalDiff = revTotal - origTotal;
+  const pctChange = origTotal ? totalDiff/origTotal*100 : 0;
+  const added     = res.filter(r=>r.status==='added');
+  const removed   = res.filter(r=>r.status==='removed');
+  const modified  = res.filter(r=>r.status==='modified');
+  const sorted    = [...res].filter(r=>r.costDiff!==0).sort((a,b)=>b.costDiff-a.costDiff);
+  const topUp   = sorted[0];
+  const topDown = sorted[sorted.length-1];
+
+  const pctSign = pctChange >= 0 ? '+' : '';
+
+  let html = `
+  <div class="cards">
+    <div class="kcard c-navy">
+      <div class="kcard-icon">📋</div>
+      <div class="kcard-label">Original BOQ Total</div>
+      <div class="kcard-val mono">${fmt(origTotal)}</div>
+      <div class="kcard-sub">EGP</div>
+    </div>
+    <div class="kcard c-steel">
+      <div class="kcard-icon">📝</div>
+      <div class="kcard-label">Revised BOQ Total</div>
+      <div class="kcard-val mono">${fmt(revTotal)}</div>
+      <div class="kcard-sub">EGP</div>
+    </div>
+    <div class="kcard ${totalDiff>=0?'c-red':'c-green'}">
+      <div class="kcard-icon">${totalDiff>=0?'📈':'📉'}</div>
+      <div class="kcard-label">Cost Difference</div>
+      <div class="kcard-val mono ${dc(totalDiff)}">${fmtD(totalDiff)}</div>
+      <div class="kcard-sub">${pctSign}${fmt(pctChange,1)}% overall change</div>
+    </div>
+    <div class="kcard c-green">
+      <div class="kcard-icon">✅</div>
+      <div class="kcard-label">Added Items</div>
+      <div class="kcard-val">${added.length}</div>
+      <div class="kcard-sub">New scope items</div>
+    </div>
+    <div class="kcard c-red">
+      <div class="kcard-icon">❌</div>
+      <div class="kcard-label">Removed Items</div>
+      <div class="kcard-val">${removed.length}</div>
+      <div class="kcard-sub">Scope deletions</div>
+    </div>
+    <div class="kcard c-orange">
+      <div class="kcard-icon">✏️</div>
+      <div class="kcard-label">Modified Items</div>
+      <div class="kcard-val">${modified.length}</div>
+      <div class="kcard-sub">Qty or rate changes</div>
+    </div>
+    <div class="kcard c-gold">
+      <div class="kcard-icon">🔺</div>
+      <div class="kcard-label">Largest Increase</div>
+      <div class="kcard-val mono" style="font-size:1rem;color:var(--red);">${topUp?topUp.code:'—'}</div>
+      <div class="kcard-sub">${topUp?topUp.desc.substring(0,30)+' (+'+fmt(topUp.costDiff)+')':'No increase'}</div>
+    </div>
+    <div class="kcard c-gold">
+      <div class="kcard-icon">🔻</div>
+      <div class="kcard-label">Largest Reduction</div>
+      <div class="kcard-val mono" style="font-size:1rem;color:var(--green);">${topDown&&topDown.costDiff<0?topDown.code:'—'}</div>
+      <div class="kcard-sub">${topDown&&topDown.costDiff<0?topDown.desc.substring(0,30)+' ('+fmt(topDown.costDiff)+')':'No reduction'}</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-hdr-title">Item-by-Item Comparison</div>
+      <div class="filter-bar" style="margin:0;">
+        <span style="font-size:.75rem;color:var(--muted);font-weight:600;">Filter:</span>
+        <button class="fbtn fall" id="fb-all"  onclick="setFilter('all')">All</button>
+        <button class="fbtn"      id="fb-added"   onclick="setFilter('added')">✅ Added</button>
+        <button class="fbtn"      id="fb-removed" onclick="setFilter('removed')">❌ Removed</button>
+        <button class="fbtn"      id="fb-modified"onclick="setFilter('modified')">✏️ Modified</button>
+        <button class="fbtn"      id="fb-unchanged"onclick="setFilter('unchanged')">— Unchanged</button>
+      </div>
+    </div>
+    <div class="tbl-wrap" id="cmp-table-wrap"></div>
+  </div>`;
+
+  document.getElementById('compare-content').innerHTML = html;
+  renderTable();
+}
+
+function renderTable() {
+  const res = state.result;
+  const filtered = currentFilter === 'all' ? res : res.filter(r=>r.status===currentFilter);
+  const origTotal = res.reduce((s,r)=>s+(r.origAmt||0),0);
+  const revTotal  = res.reduce((s,r)=>s+(r.revAmt||0),0);
+  const diff = revTotal-origTotal;
+  const pct = origTotal ? diff/origTotal*100 : 0;
+
+  const badgeMap = {
+    added:     '<span class="badge ba">Added</span>',
+    removed:   '<span class="badge br">Removed</span>',
+    modified:  '<span class="badge bm">Modified</span>',
+    unchanged: '<span class="badge bu">Unchanged</span>',
+  };
+  const rowClass = { added:'row-a', removed:'row-r', modified:'row-m', unchanged:'' };
+
+  let tbody = filtered.map(r => {
+    const pctStr = r.pctDiff!=null
+      ? `<span class="${dc(r.pctDiff)}">${fmtD(r.pctDiff)}%</span>`
+      : '<span class="pos">NEW</span>';
+    return `<tr class="${rowClass[r.status]}">
+      <td class="mono">${r.code}</td>
+      <td>${r.desc}</td>
+      <td>${r.unit||'—'}</td>
+      <td class="mono r">${r.origQty!=null?fmt(r.origQty,0):'—'}</td>
+      <td class="mono r">${r.revQty!=null?fmt(r.revQty,0):'—'}</td>
+      <td class="mono r ${dc(r.qtyDiff)}">${r.origQty!=null&&r.revQty!=null?fmtD(r.qtyDiff):'—'}</td>
+      <td class="mono r">${r.origRate!=null?fmt(r.origRate):'—'}</td>
+      <td class="mono r">${r.revRate!=null?fmt(r.revRate):'—'}</td>
+      <td class="mono r ${dc(r.rateDiff)}">${r.origRate!=null&&r.revRate!=null?fmtD(r.rateDiff):'—'}</td>
+      <td class="mono r">${r.origAmt!=null?fmt(r.origAmt):'—'}</td>
+      <td class="mono r">${r.revAmt!=null?fmt(r.revAmt):'—'}</td>
+      <td class="mono r ${dc(r.costDiff)}" style="font-weight:700;">${fmtD(r.costDiff)}</td>
+      <td class="r">${pctStr}</td>
+      <td>${badgeMap[r.status]}</td>
+    </tr>`;
+  }).join('');
+
+  const html = `<table>
+    <thead><tr>
+      <th>Code</th><th>Description</th><th>Unit</th>
+      <th>Orig Qty</th><th>Rev Qty</th><th>Qty Δ</th>
+      <th>Orig Rate</th><th>Rev Rate</th><th>Rate Δ</th>
+      <th>Orig Amount</th><th>Rev Amount</th>
+      <th>Cost Δ</th><th>% Δ</th><th>Status</th>
+    </tr></thead>
+    <tbody>${tbody}</tbody>
+    <tfoot><tr>
+      <td colspan="9">TOTALS</td>
+      <td class="r mono">${fmt(origTotal)}</td>
+      <td class="r mono">${fmt(revTotal)}</td>
+      <td class="r mono ${dc(diff)}">${fmtD(diff)}</td>
+      <td class="r ${dc(pct)}">${fmtD(pct)}%</td>
+      <td></td>
+    </tr></tfoot>
+  </table>`;
+
+  document.getElementById('cmp-table-wrap').innerHTML = html;
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  ['all','added','removed','modified','unchanged'].forEach(k => {
+    const btn = document.getElementById('fb-'+k);
+    if (!btn) return;
+    btn.className = 'fbtn' + (k===f ? ` f${k==='all'?'all':k[0]}` : '');
+  });
+  renderTable();
+}
+
+// ═══════════════════════════════════════════════════════
+// CHARTS
+// ═══════════════════════════════════════════════════════
+function destroyChart(key) {
+  if (state.charts[key]) { try { state.charts[key].destroy(); } catch(e){} delete state.charts[key]; }
+}
+
+function renderCharts() {
+  const res = state.result;
+  const origTotal = res.reduce((s,r)=>s+(r.origAmt||0),0);
+  const revTotal  = res.reduce((s,r)=>s+(r.revAmt||0),0);
+  const additions = res.filter(r=>r.costDiff>0).reduce((s,r)=>s+r.costDiff,0);
+  const reductions= res.filter(r=>r.costDiff<0).reduce((s,r)=>s+r.costDiff,0);
+
+  const html = `
+  <div class="charts-2">
+    <div class="chart-card">
+      <div class="chart-title">💰 Cost Difference by Item</div>
+      <div class="chart-box"><canvas id="ch-bar"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">🥧 Status Distribution</div>
+      <div class="chart-box"><canvas id="ch-pie"></canvas></div>
+    </div>
+  </div>
+  <div class="charts-2">
+    <div class="chart-card">
+      <div class="chart-title">📈 Budget Flow: Original → Revised</div>
+      <div class="chart-box"><canvas id="ch-wf"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">🔝 Top Cost Impact Items</div>
+      <div class="chart-box"><canvas id="ch-top"></canvas></div>
+    </div>
+  </div>`;
+  document.getElementById('charts-content').innerHTML = html;
+
+  // Bar chart
+  destroyChart('bar');
+  const barItems = res.filter(r=>r.costDiff!==0);
+  state.charts.bar = new Chart(document.getElementById('ch-bar'), {
+    type:'bar',
+    data:{
+      labels: barItems.map(r=>r.code),
+      datasets:[{
+        label:'Cost Difference (EGP)',
+        data: barItems.map(r=>r.costDiff),
+        backgroundColor: barItems.map(r=>r.costDiff>0?'rgba(239,68,68,.75)':'rgba(34,197,94,.75)'),
+        borderRadius:6, borderSkipped:false
+      }]
+    },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ display:false } },
+      scales:{ y:{ grid:{color:'#edf0f6'}, ticks:{font:{family:'DM Mono',size:10}} },
+               x:{ grid:{display:false},   ticks:{font:{family:'DM Mono',size:10}} } } }
+  });
+
+  // Pie chart
+  destroyChart('pie');
+  const counts = {
+    Added:    res.filter(r=>r.status==='added').length,
+    Removed:  res.filter(r=>r.status==='removed').length,
+    Modified: res.filter(r=>r.status==='modified').length,
+    Unchanged:res.filter(r=>r.status==='unchanged').length,
+  };
+  const pieLabels = Object.keys(counts).filter(k=>counts[k]>0);
+  const pieColors = { Added:'#22c55e', Removed:'#ef4444', Modified:'#f59e0b', Unchanged:'#94a3b8' };
+  state.charts.pie = new Chart(document.getElementById('ch-pie'), {
+    type:'doughnut',
+    data:{
+      labels: pieLabels,
+      datasets:[{
+        data: pieLabels.map(k=>counts[k]),
+        backgroundColor: pieLabels.map(k=>pieColors[k]),
+        borderWidth:2, borderColor:'#fff', hoverOffset:10
+      }]
+    },
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'62%',
+      plugins:{ legend:{ position:'bottom', labels:{ font:{family:'DM Sans',size:12}, padding:14 } } } }
+  });
+
+  // Waterfall
+  destroyChart('wf');
+  state.charts.wf = new Chart(document.getElementById('ch-wf'), {
+    type:'bar',
+    data:{
+      labels:['Original BOQ','Additions','Reductions','Revised BOQ'],
+      datasets:[{
+        data:[origTotal, additions, reductions, revTotal],
+        backgroundColor:['rgba(74,111,165,.8)','rgba(239,68,68,.75)','rgba(34,197,94,.75)','rgba(200,168,75,.85)'],
+        borderRadius:6, borderSkipped:false
+      }]
+    },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{ y:{ grid:{color:'#edf0f6'}, ticks:{font:{family:'DM Mono',size:10}, callback:v=>fmt(v/1000)+'K'} },
+               x:{ grid:{display:false}, ticks:{font:{family:'DM Sans',size:10}} } } }
+  });
+
+  // Top 5
+  destroyChart('top');
+  const top5 = [...res].filter(r=>r.costDiff!==0).sort((a,b)=>Math.abs(b.costDiff)-Math.abs(a.costDiff)).slice(0,5);
+  state.charts.top = new Chart(document.getElementById('ch-top'), {
+    type:'bar',
+    data:{
+      labels: top5.map(r=>r.code+' - '+r.desc.substring(0,20)),
+      datasets:[{
+        data: top5.map(r=>r.costDiff),
+        backgroundColor: top5.map(r=>r.costDiff>0?'rgba(239,68,68,.75)':'rgba(34,197,94,.75)'),
+        borderRadius:6, borderSkipped:false
+      }]
+    },
+    options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{ x:{ grid:{color:'#edf0f6'}, ticks:{font:{family:'DM Mono',size:10}} },
+               y:{ grid:{display:false}, ticks:{font:{family:'DM Sans',size:10}} } } }
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// REPORT
+// ═══════════════════════════════════════════════════════
+function renderReport() {
+  const res = state.result;
+  const origTotal = res.reduce((s,r)=>s+(r.origAmt||0),0);
+  const revTotal  = res.reduce((s,r)=>s+(r.revAmt||0),0);
+  const totalDiff = revTotal-origTotal;
+  const pct = origTotal ? totalDiff/origTotal*100 : 0;
+  const pctSign = pct>=0?'+':'';
+
+  const added    = res.filter(r=>r.status==='added');
+  const removed  = res.filter(r=>r.status==='removed');
+  const modified = res.filter(r=>r.status==='modified');
+  const top3     = [...res].filter(r=>r.costDiff!==0).sort((a,b)=>b.costDiff-a.costDiff).slice(0,3);
+
+  const recs = [];
+  if (totalDiff>0)   recs.push('Review variation entitlement and confirm revision is formally authorised before execution.');
+  if (totalDiff<0)   recs.push('Confirm scope reduction and update the project budget accordingly.');
+  if (added.length)  recs.push('Verify all newly added items are part of a formal Change Order or Design Instruction.');
+  if (removed.length)recs.push('Confirm whether removed scope was deleted, deferred, or transferred to another package.');
+  if (modified.filter(r=>r.rateDiff!==0).length) recs.push('Check contract conditions for rate adjustments; obtain approval for any revised unit rate.');
+  if (modified.filter(r=>r.qtyDiff!==0).length)  recs.push('Review take-off calculations against the latest IFC drawings and re-measurement sheets.');
+  recs.push('Prepare and issue a formal Variation Order (VO) to capture all scope and cost changes.');
+  recs.push('Update the project cost plan and cash-flow forecast to reflect the revised BOQ total.');
+
+  const addedHtml   = added.length
+    ? added.map(r=>`<div class="ri g"><strong>${r.code} — ${r.desc}</strong> | ${r.unit} | Qty: ${fmt(r.revQty,0)} | Rate: ${fmt(r.revRate)} EGP | <strong>+${fmt(r.revAmt)} EGP</strong></div>`).join('')
+    : '<div class="ri">No items were added.</div>';
+
+  const removedHtml = removed.length
+    ? removed.map(r=>`<div class="ri r"><strong>${r.code} — ${r.desc}</strong> | ${r.unit} | Qty: ${fmt(r.origQty,0)} | Rate: ${fmt(r.origRate)} EGP | <strong>−${fmt(r.origAmt)} EGP</strong></div>`).join('')
+    : '<div class="ri">No items were removed.</div>';
+
+  const modHtml = modified.length
+    ? modified.map(r=>{
+        const ch = [];
+        if (r.qtyDiff!==0)  ch.push(`Qty: ${fmt(r.origQty,0)} → ${fmt(r.revQty,0)} (${fmtD(r.qtyDiff)})`);
+        if (r.rateDiff!==0) ch.push(`Rate: ${fmt(r.origRate)} → ${fmt(r.revRate)} EGP (${fmtD(r.rateDiff)})`);
+        return `<div class="ri o"><strong>${r.code} — ${r.desc}</strong> | ${ch.join(' | ')} | Impact: <strong class="${dc(r.costDiff)}">${fmtD(r.costDiff)} EGP</strong></div>`;
+      }).join('')
+    : '<div class="ri">No items were modified.</div>';
+
+  const driversHtml = top3.length
+    ? top3.map(r=>`<div class="ri ${r.costDiff>0?'r':'g'}"><strong>${r.code} — ${r.desc}</strong> | ${r.status.charAt(0).toUpperCase()+r.status.slice(1)} | <strong class="${dc(r.costDiff)}">${fmtD(r.costDiff)} EGP</strong></div>`).join('')
+    : '<div class="ri">No significant cost drivers.</div>';
+
+  const recHtml = recs.map(r=>`<div class="rec-item">${r}</div>`).join('');
+
+  document.getElementById('report-content').innerHTML = `
+  <div class="report-wrap">
+    <div class="report-hdr">
+      <div>
+        <div class="report-hdr-title">📄 BOQ Comparison Report</div>
+        <div style="font-size:.72rem;color:#7a9bbf;margin-top:2px;">Generated: ${new Date().toLocaleString('en-GB')}</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="copyReport()">📋 Copy</button>
+    </div>
+    <div class="report-body">
+      <div class="rs">
+        <div class="rs-title">1. Executive Summary</div>
+        <p>The <strong>Original BOQ total</strong> is <strong>${fmt(origTotal)} EGP</strong>. The <strong>Revised BOQ total</strong> is <strong>${fmt(revTotal)} EGP</strong>, resulting in a <strong>${totalDiff>=0?'net increase':'net saving'} of ${fmtD(totalDiff)} EGP</strong> (${pctSign}${fmt(pct,1)}% change). The revision includes <strong>${added.length} added item(s)</strong>, <strong>${removed.length} removed item(s)</strong>, and <strong>${modified.length} modified item(s)</strong>.</p>
+      </div>
+      <div class="rs"><div class="rs-title">2. Added Items</div>${addedHtml}</div>
+      <div class="rs"><div class="rs-title">3. Removed Items</div>${removedHtml}</div>
+      <div class="rs"><div class="rs-title">4. Modified Items</div>${modHtml}</div>
+      <div class="rs"><div class="rs-title">5. Major Cost Drivers</div>${driversHtml}</div>
+      <div class="rs">
+        <div class="rs-title">6. Cost Control Recommendations</div>
+        <div class="rec-box">${recHtml}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════════════════
+function goTab(name) {
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('on'));
+  document.getElementById('panel-'+name).classList.add('on');
+  document.getElementById('t-'+name).classList.add('on');
+}
+
+function resetAll() {
+  ['orig','rev'].forEach(side => {
+    state[side] = { wb:null, sheet:null, rows:[], headers:[] };
+    document.getElementById(`status-${side}`).className = 'file-status';
+    document.getElementById(`sheets-${side}`).style.display = 'none';
+    document.getElementById(`preview-${side}`).style.display = 'none';
+    document.getElementById(`preview-${side}`).innerHTML = '';
+    document.getElementById(`zone-${side}`).className = 'upload-card';
+    document.getElementById(`file-${side}`).value = '';
+  });
+  state.mapping = { code:'', desc:'', unit:'', qty:'', rate:'' };
+  state.result = [];
+  document.getElementById('mapper').style.display = 'none';
+  document.getElementById('run-btn').disabled = true;
+  document.getElementById('run-hint').textContent = 'Upload both files to continue';
+  ['compare','charts','report'].forEach(tab => {
+    const id = `${tab}-content`;
+    const icons = { compare:'⚖️', charts:'📊', report:'📄' };
+    const titles = { compare:'No comparison yet', charts:'No data yet', report:'No report yet' };
+    document.getElementById(id).innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">${icons[tab]}</div>
+        <div class="empty-title">${titles[tab]}</div>
+        <p>Upload your BOQ files and click Run Comparison</p>
+      </div>`;
+  });
+  goTab('upload');
+}
+
+function copyReport() {
+  const body = document.querySelector('.report-body');
+  if (!body) return;
+  navigator.clipboard.writeText(body.innerText).then(() => {
+    const btn = event.target;
+    btn.textContent = '✅ Copied!';
+    setTimeout(() => btn.textContent = '📋 Copy', 2000);
+  });
+}
+</script>
+</body>
+</html>
